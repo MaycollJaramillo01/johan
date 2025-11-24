@@ -1,0 +1,112 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum EstadoPublicacion {
+  borrador
+  publicado
+  oculto
+}
+
+enum EstadoReserva {
+  activa
+  expirada
+  cancelada
+  retirada
+}
+
+enum TipoNotificacion {
+  confirmacion
+  recordatorio
+  expiracion
+}
+
+enum CanalNotificacion {
+  email
+  sms
+}
+
+enum EstadoEnvio {
+  pendiente
+  enviado
+  fallido
+}
+
+enum RolUsuario {
+  admin
+  operador
+}
+
+model Producto {
+  id                 Int        @id @default(autoincrement())
+  nombre             String
+  descripcion        String
+  estadoPublicacion  EstadoPublicacion @default(borrador)
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
+  variantes          Variante[]
+}
+
+model Variante {
+  id              Int       @id @default(autoincrement())
+  productoId      Int
+  talla           String
+  color           String
+  sku             String    @unique
+  stockDisponible Int       @default(0)
+  stockReservado  Int       @default(0)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  producto        Producto  @relation(fields: [productoId], references: [id])
+  reservas        Reserva[]
+
+  @@index([productoId])
+}
+
+model Reserva {
+  id              Int       @id @default(autoincrement())
+  codigo          String    @unique
+  varianteId      Int
+  nombreCliente   String
+  emailCliente    String
+  telefonoCliente String
+  estado          EstadoReserva @default(activa)
+  fechaCreacion   DateTime  @default(now())
+  fechaExpiracion DateTime
+  ventanaHoras    Int
+  observaciones   String?
+  variante        Variante  @relation(fields: [varianteId], references: [id])
+  notificaciones  Notificacion[]
+
+  @@index([estado, fechaExpiracion])
+  @@index([fechaExpiracion])
+}
+
+model Notificacion {
+  id           Int               @id @default(autoincrement())
+  reservaId    Int
+  tipo         TipoNotificacion
+  canal        CanalNotificacion
+  estadoEnvio  EstadoEnvio @default(pendiente)
+  timestamp    DateTime    @default(now())
+  mensaje      String
+  reserva      Reserva     @relation(fields: [reservaId], references: [id])
+
+  @@index([reservaId, tipo])
+}
+
+model Usuario {
+  id           Int       @id @default(autoincrement())
+  nombre       String
+  email        String    @unique
+  passwordHash String
+  rol          RolUsuario @default(operador)
+  activo       Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
